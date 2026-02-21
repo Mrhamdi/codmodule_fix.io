@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PrestaShop COD Validation - Full Comparison</title>
+<style>
+    body {
+        margin: 0;
+        font-family: 'Consolas', 'Monaco', monospace;
+        background: #121212;
+        color: #d4d4d4;
+    }
+    .header {
+        background: #252526;
+        padding: 15px;
+        text-align: center;
+        border-bottom: 1px solid #333;
+    }
+    .container {
+        display: flex;
+        height: calc(100vh - 60px);
+    }
+    .column {
+        width: 50%;
+        overflow: auto;
+        padding: 20px;
+    }
+    .left {
+        background: #1e1e1e;
+        border-right: 2px solid #333;
+    }
+    .right {
+        background: #1e1e1e;
+    }
+    h2 {
+        font-size: 16px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #333;
+    }
+    .left h2 { color: #f44336; }
+    .right h2 { color: #4caf50; }
+    pre {
+        white-space: pre-wrap;
+        line-height: 1.5;
+        font-size: 11px;
+        margin: 0;
+    }
+    .added {
+        background: #233523;
+        color: #b4eeb4;
+        display: block;
+        width: 100%;
+    }
+    .comment { color: #6a9955; }
+    .keyword { color: #569cd6; }
+    .class-name { color: #4ec9b0; }
+    .function { color: #dcdcaa; }
+</style>
+</head>
+<body>
+
+<div class="header">
+    <strong>file path modules/ps_cashondelivery/controllers/front/validation.php</strong>
+</div>
+
+<div class="container">
+
+<div class="column left">
+<h2>Standard PrestaShop Code</h2>
+<pre>
+&lt;?php
+<span class="comment">/**
+ * Copyright since 2007 PrestaShop SA and Contributors
+ * PrestaShop is an International Registered Trademark & Property of PrestaShop SA
+ *
+ * NOTICE OF LICENSE
+ *
+ * This source file is subject to the Academic Free License version 3.0
+ * that is bundled with this package in the file LICENSE.md.
+ * It is also available through the world-wide-web at this URL:
+ * https://opensource.org/licenses/AFL-3.0
+ * If you did not receive a copy of the license and are unable to
+ * obtain it through the world-wide-web, please send an email
+ * to license@prestashop.com so we can send you a copy immediately.
+ *
+ * @author     PrestaShop SA and Contributors &lt;contact@prestashop.com&gt;
+ * @copyright  Since 2007 PrestaShop SA and Contributors
+ * @license    https://opensource.org/licenses/AFL-3.0 Academic Free License version 3.0
+ */</span>
+
+<span class="keyword">class</span> <span class="class-name">Ps_CashondeliveryValidationModuleFrontController</span> <span class="keyword">extends</span> <span class="class-name">ModuleFrontController</span>
+{
+    <span class="keyword">public</span> $ssl = <span class="keyword">true</span>;
+    <span class="keyword">public</span> $module;
+
+    <span class="keyword">public function</span> <span class="function">postProcess</span>()
+    {
+        <span class="keyword">if</span> (<span class="keyword">false</span> === $this->checkIfContextIsValid() || 
+            <span class="keyword">false</span> === $this->checkIfPaymentOptionIsAvailable()) {
+
+            Tools::redirect($this->context->link->getPageLink(
+                'order', <span class="keyword">true</span>, (int)$this->context->language->id,
+                ['step' => 1]
+            ));
+        }
+
+        $customer = <span class="keyword">new</span> <span class="class-name">Customer</span>($this->context->cart->id_customer);
+
+        <span class="keyword">if</span> (<span class="keyword">false</span> === Validate::isLoadedObject($customer)) {
+            Tools::redirect($this->context->link->getPageLink(
+                'order', <span class="keyword">true</span>, (int)$this->context->language->id,
+                ['step' => 1]
+            ));
+        }
+
+        $this->module->validateOrder(
+            (int)$this->context->cart->id,
+            (int)Configuration::getGlobalValue(Ps_Cashondelivery::CONFIG_OS_CASH_ON_DELIVERY),
+            (float)$this->context->cart->getOrderTotal(<span class="keyword">true</span>, Cart::BOTH),
+            $this->module->displayName,
+            <span class="keyword">null</span>,
+            [],
+            (int)$this->context->currency->id,
+            <span class="keyword">false</span>,
+            $customer->secure_key
+        );
+
+        Tools::redirect($this->context->link->getPageLink(
+            'order-confirmation',
+            <span class="keyword">true</span>,
+            (int)$this->context->language->id,
+            [
+                'id_cart' => (int)$this->context->cart->id,
+                'id_module' => (int)$this->module->id,
+                'id_order' => (int)$this->module->currentOrder,
+                'key' => $customer->secure_key,
+            ]
+        ));
+    }
+
+    <span class="keyword">private function</span> <span class="function">checkIfContextIsValid</span>()
+    {
+        <span class="keyword">return true</span> === Validate::isLoadedObject($this->context->cart)
+            && <span class="keyword">true</span> === Validate::isUnsignedInt($this->context->cart->id_customer)
+            && <span class="keyword">true</span> === Validate::isUnsignedInt($this->context->cart->id_address_delivery)
+            && <span class="keyword">true</span> === Validate::isUnsignedInt($this->context->cart->id_address_invoice)
+            && <span class="keyword">false</span> === $this->context->cart->isVirtualCart();
+    }
+
+    <span class="keyword">private function</span> <span class="function">checkIfPaymentOptionIsAvailable</span>()
+    {
+        $modules = Module::getPaymentModules();
+        <span class="keyword">if</span> (empty($modules)) { <span class="keyword">return false</span>; }
+        <span class="keyword">foreach</span> ($modules <span class="keyword">as</span> $module) {
+            <span class="keyword">if</span> (isset($module['name']) && $this->module->name === $module['name']) {
+                <span class="keyword">return true</span>;
+            }
+        }
+        <span class="keyword">return false</span>;
+    }
+}
+</pre>
+</div>
+
+<div class="column right">
+<h2>Improved Code</h2>
+<pre>
+&lt;?php
+<span class="comment">/**
+ * Copyright since 2007 PrestaShop SA and Contributors
+ * PrestaShop is an International Registered Trademark & Property of PrestaShop SA
+ *
+ * NOTICE OF LICENSE
+ *
+ * This source file is subject to the Academic Free License version 3.0
+ * that is bundled with this package in the file LICENSE.md.
+ * It is also available through the world-wide-web at this URL:
+ * https://opensource.org/licenses/AFL-3.0
+ * If you did not receive a copy of the license and are unable to
+ * obtain it through the world-wide-web, please send an email
+ * to license@prestashop.com so we can send you a copy immediately.
+ *
+ * @author     PrestaShop SA and Contributors &lt;contact@prestashop.com&gt;
+ * @copyright  Since 2007 PrestaShop SA and Contributors
+ * @license    https://opensource.org/licenses/AFL-3.0 Academic Free License version 3.0
+ */</span>
+
+<span class="keyword">class</span> <span class="class-name">Ps_CashondeliveryValidationModuleFrontController</span> <span class="keyword">extends</span> <span class="class-name">ModuleFrontController</span>
+{
+    <span class="keyword">public</span> $ssl = <span class="keyword">true</span>;
+    <span class="keyword">public</span> $module;
+
+    <span class="keyword">public function</span> <span class="function">postProcess</span>()
+    {
+<span class="added">        // Start DB Transaction and Lock Cart Row</span>
+<span class="added">        Db::getInstance()->execute('START TRANSACTION');</span>
+<span class="added">        Db::getInstance()->execute('SELECT id_cart FROM `'._DB_PREFIX_.'cart` WHERE id_cart='.(int)$this->context->cart->id.' FOR UPDATE');</span>
+<span class="added">        $this->context->cart = new Cart((int)$this->context->cart->id);</span>
+<span class="added">        CartRule::cleanCache();</span>
+
+        <span class="keyword">if</span> (<span class="keyword">false</span> === $this->checkIfContextIsValid() || 
+            <span class="keyword">false</span> === $this->checkIfPaymentOptionIsAvailable() ||
+<span class="added">            false === $this->checkIfCarrierIsAllowed()</span>) {
+
+<span class="added">            Db::getInstance()->execute('ROLLBACK');</span>
+            Tools::redirect($this->context->link->getPageLink(
+                'order', <span class="keyword">true</span>, (int)$this->context->language->id,
+                ['step' => 1]
+            ));
+        }
+
+        $customer = <span class="keyword">new</span> <span class="class-name">Customer</span>($this->context->cart->id_customer);
+
+        <span class="keyword">if</span> (<span class="keyword">false</span> === Validate::isLoadedObject($customer)) {
+<span class="added">            Db::getInstance()->execute('ROLLBACK');</span>
+            Tools::redirect($this->context->link->getPageLink(
+                'order', <span class="keyword">true</span>, (int)$this->context->language->id,
+                ['step' => 1]
+            ));
+        }
+
+<span class="added">        // Check for existing order to prevent duplicates</span>
+<span class="added">        if (Order::getIdByCartId((int)$this->context->cart->id)) {</span>
+<span class="added">            Db::getInstance()->execute('ROLLBACK');</span>
+<span class="added">            Tools::redirect($this->context->link->getPageLink('order-confirmation', true, (int)$this->context->language->id, ['id_cart' => (int)$this->context->cart->id]));</span>
+<span class="added">        }</span>
+
+        $this->module->validateOrder(
+            (int)$this->context->cart->id,
+            (int)Configuration::getGlobalValue(Ps_Cashondelivery::CONFIG_OS_CASH_ON_DELIVERY),
+            (float)$this->context->cart->getOrderTotal(<span class="keyword">true</span>, Cart::BOTH),
+            $this->module->displayName,
+            <span class="keyword">null</span>,
+            [],
+            (int)$this->context->currency->id,
+            <span class="keyword">false</span>,
+            $customer->secure_key
+        );
+
+<span class="added">        Db::getInstance()->execute('COMMIT');</span>
+
+        Tools::redirect($this->context->link->getPageLink(
+            'order-confirmation', <span class="keyword">true</span>, (int)$this->context->language->id,
+            [
+                'id_cart' => (int)$this->context->cart->id,
+                'id_module' => (int)$this->module->id,
+                'id_order' => (int)$this->module->currentOrder,
+                'key' => $customer->secure_key,
+            ]
+        ));
+    }
+
+    <span class="keyword">private function</span> <span class="function">checkIfContextIsValid</span>()
+    {
+        <span class="keyword">return true</span> === Validate::isLoadedObject($this->context->cart)
+            && <span class="keyword">true</span> === Validate::isUnsignedInt($this->context->cart->id_customer)
+            && <span class="keyword">true</span> === Validate::isUnsignedInt($this->context->cart->id_address_delivery)
+            && <span class="keyword">true</span> === Validate::isUnsignedInt($this->context->cart->id_address_invoice)
+            && <span class="keyword">false</span> === $this->context->cart->isVirtualCart();
+    }
+
+    <span class="keyword">private function</span> <span class="function">checkIfPaymentOptionIsAvailable</span>()
+    {
+        $modules = Module::getPaymentModules();
+        <span class="keyword">if</span> (empty($modules)) { <span class="keyword">return false</span>; }
+        <span class="keyword">foreach</span> ($modules <span class="keyword">as</span> $module) {
+            <span class="keyword">if</span> (isset($module['name']) && $this->module->name === $module['name']) {
+                <span class="keyword">return true</span>;
+            }
+        }
+        <span class="keyword">return false</span>;
+    }
+
+<span class="added">    private function checkIfCarrierIsAllowed()</span>
+<span class="added">    {</span>
+<span class="added">        $carrier = new Carrier((int)$this->context->cart->id_carrier);</span>
+<span class="added">        return (bool)Validate::isLoadedObject($carrier);</span>
+<span class="added">    }</span>
+}
+</pre>
+</div>
+
+</div>
+</body>
+</html>
